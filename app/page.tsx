@@ -116,12 +116,14 @@ const TIPS = {
   rsi: "Relative Strength Index (14-day). >70 = overbought, <30 = oversold, 30–70 = neutral. Computed from the last 30 daily closes.",
   revCagr3yr:
     "Revenue Compound Annual Growth Rate over the last 3 fiscal years from Yahoo Finance annual income statement data.",
+  evaluateWithAi:
+    "Click to evaluate all stocks with AI. Claude will analyze the data and generate a report of the top 10 picks.",
 };
 
 const rsiColor = (rsi: number | null) => {
   if (rsi == null) return "";
-  if (rsi >= 70) return "text-red-500";
-  if (rsi <= 30) return "text-blue-500";
+  if (rsi >= 70) return "text-red-600";
+  if (rsi <= 30) return "text-blue-600";
   return "";
 };
 
@@ -160,6 +162,41 @@ export const HomePage = () => {
     status: "idle" | "loading" | "done" | "error";
     text: string;
   }>({ status: "idle", text: "" });
+
+  const saveAsPdf = () => {
+    const html = aiReport.text
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/^- /gm, "• ")
+      .split("\n\n")
+      .map((para) => `<p>${para.replace(/\n/g, "<br>")}</p>`)
+      .join("");
+
+    const markup = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>AI Investment Report - ${new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}</title>
+  <style>
+    body { font-family: Georgia, serif; max-width: 760px; margin: 40px auto; color: #111; line-height: 1.75; font-size: 14px; }
+    h1 { font-size: 1.3em; border-bottom: 2px solid #222; padding-bottom: 8px; margin-bottom: 4px; }
+    .meta { color: #666; font-size: 0.8em; margin-bottom: 24px; }
+    strong { color: #1a3a6b; }
+    p { margin: 0.6em 0; }
+    @media print { body { margin: 15mm 20mm; } }
+  </style>
+</head>
+<body>
+  <h1>AI Investment Report — Top 10 Picks</h1>
+  <p class="meta">Generated ${new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}</p>
+  ${html}
+  <script>window.onload = () => window.print();</script>
+</body>
+</html>`;
+    const blob = new Blob([markup], { type: "text/html" });
+    const url = URL.createObjectURL(blob);
+    const win = window.open(url, "_blank");
+    if (win) setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  };
 
   const evaluateAll = async () => {
     if (!data?.results) return;
@@ -259,57 +296,72 @@ export const HomePage = () => {
       <div className="flex gap-4 mb-4">
         <button
           onClick={() => setFilter("all")}
-          className={filter === "all" ? "underline" : ""}
+          className={filter === "all" ? "underline decoration-orange-600" : ""}
         >
           All
         </button>
         <button
           onClick={() => setFilter("all-stocks")}
-          className={filter === "all-stocks" ? "underline" : ""}
+          className={
+            filter === "all-stocks" ? "underline decoration-orange-600" : ""
+          }
         >
           Stocks
         </button>
         <button
           onClick={() => setFilter("all-crypto")}
-          className={filter === "all-crypto" ? "underline" : ""}
+          className={
+            filter === "all-crypto" ? "underline decoration-orange-600" : ""
+          }
         >
           Crypto
         </button>
       </div>
-      <div className="flex items-center gap-4 mb-4">
-        <button
-          onClick={evaluateAll}
-          disabled={loading || aiReport.status === "loading"}
-          className={`px-4 py-2 rounded text-sm font-medium border ${
-            aiReport.status === "loading"
-              ? "border-gray-200 text-gray-400 cursor-not-allowed"
-              : "border-blue-500 text-blue-600 hover:bg-blue-50"
-          }`}
-        >
-          {aiReport.status === "loading"
-            ? "Evaluating all stocks…"
-            : aiReport.status === "done"
-              ? "Re-evaluate with AI"
-              : "Evaluate with AI"}
-        </button>
-        {aiReport.status === "loading" && (
-          <span className="text-xs text-gray-400">
-            Claude is researching all 30 stocks and selecting the top 10…
-          </span>
-        )}
-      </div>
-
-      {aiReport.status === "done" && (
-        <div className="mb-6 rounded-lg border border-blue-200 bg-blue-50 px-5 py-4">
-          <h2 className="text-sm font-semibold text-blue-800 mb-3">
-            AI Investment Report — Top 10 picks
-          </h2>
-          <p className="text-sm text-gray-800 whitespace-pre-wrap leading-relaxed">
-            {aiReport.text}
-          </p>
-        </div>
+      {filter === "all-stocks" && (
+        <>
+          <div className="flex items-center gap-4 mb-4">
+            <button
+              onClick={evaluateAll}
+              disabled={loading || aiReport.status === "loading"}
+              className={`px-4 py-2 rounded text-sm font-medium border ${
+                aiReport.status === "loading"
+                  ? "cursor-not-allowed"
+                  : "border-black text-black hover:border-orange-600"
+              }`}
+            >
+              {aiReport.status === "loading"
+                ? "Evaluating all stocks…"
+                : aiReport.status === "done"
+                  ? "Re-evaluate with AI"
+                  : "Evaluate with AI"}{" "}
+              <Tip text={TIPS.evaluateWithAi} />
+            </button>
+            {aiReport.status === "loading" && (
+              <span className="text-xs">
+                Claude is researching all 30 stocks and selecting the top 10…
+              </span>
+            )}
+          </div>
+          {aiReport.status === "done" && (
+            <div className="mb-6 rounded-lg border border-blue-200 bg-blue-50 px-5 py-4">
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="text-sm font-semibold text-blue-800">
+                  AI Investment Report — Top 10 picks
+                </h2>
+                <button
+                  onClick={saveAsPdf}
+                  className="text-xs px-3 py-1 rounded border border-blue-400 text-blue-700 hover:text-blue-100"
+                >
+                  Save as PDF
+                </button>
+              </div>
+              <p className="text-sm text-gray-800 whitespace-pre-wrap leading-relaxed">
+                {aiReport.text}
+              </p>
+            </div>
+          )}
+        </>
       )}
-
       {aiReport.status === "error" && (
         <div className="mb-4 rounded border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           Error: {aiReport.text}
@@ -367,8 +419,11 @@ export const HomePage = () => {
                     ? "text-green-600"
                     : "text-red-500";
               return (
-                <tr key={item.id} className="border-b hover:bg-gray-50">
-                  <td className="py-2 pr-4">{item.rank}</td>
+                <tr
+                  key={`${item.ticker}-${item.name}`}
+                  className="border-b hover:bg-[#cfcbc8]"
+                >
+                  <td className="py-2 px-4">{item.rank}</td>
                   <td className="py-2 pr-4 font-mono font-semibold">
                     {item.ticker}
                   </td>
@@ -418,7 +473,7 @@ export const HomePage = () => {
                         ? fmt(ex.rsi, 1)
                         : "—"}
                   </td>
-                  <td className="py-2 text-right font-mono">
+                  <td className="py-2 px-3 text-right font-mono">
                     {extraPending ? "…" : fmtPct(ex?.revCagr3yr)}
                   </td>
                 </tr>
